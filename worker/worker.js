@@ -107,9 +107,10 @@ export class Room {
           if (msg.token) return this.send(ws, { type: 'error', message: '重連憑證失效，請重新加入房間', fatal: true });
           player = Core.joinRoom(this.state, msg.name);
         }
-        player.connected = true;
+        Core.onReconnect(this.state, player.id);
         ws.serializeAttachment({ playerId: player.id });
         await this.save();
+        await this.setAlarm(Core.alarmAtOf(this.state));
         this.send(ws, { type: 'welcome', code: this.state.code, playerId: player.id, token: player.token });
         this.broadcast();
         return;
@@ -120,9 +121,11 @@ export class Room {
       await this.setAlarm(result.alarmAt);
       if (result.duplicate) this.send(ws, { type: 'state', view: Core.viewFor(this.state, att.playerId) });
       else this.broadcast();
+      if (this.state.dissolved) for (const s2 of this.sockets()) { try { s2.close(1000, 'room dissolved'); } catch {} }
     } catch (e) {
-      this.send(ws, { type: 'error', message: e.message || '操作失敗' });
-      if (att.playerId) this.send(ws, { type: 'state', view: Core.viewFor(this.state, att.playerId) });
+      // 加入失敗（遊戲已開始/房滿/房間結束）：fatal 讓前端回加入畫面，不卡 loading
+      this.send(ws, { type: 'error', message: e.message || '操作失敗', fatal: msg.type === 'hello' });
+      if (att.playerId && msg.type !== 'hello') this.send(ws, { type: 'state', view: Core.viewFor(this.state, att.playerId) });
     }
   }
 
@@ -133,8 +136,9 @@ export class Room {
     const stillConnected = this.sockets().some(other =>
       other !== ws && (other.deserializeAttachment() || {}).playerId === att.playerId);
     if (!stillConnected) {
-      Core.onDisconnect(this.state, att.playerId);
+      const r = Core.onDisconnect(this.state, att.playerId, Date.now());
       await this.save();
+      await this.setAlarm(r.alarmAt);
       this.broadcast();
     }
   }
@@ -146,5 +150,6 @@ export class Room {
     await this.save();
     await this.setAlarm(result.alarmAt);
     this.broadcast();
+    if (this.state.dissolved) for (const s2 of this.sockets()) { try { s2.close(1000, 'room dissolved'); } catch {} }
   }
 }

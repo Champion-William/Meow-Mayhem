@@ -157,6 +157,7 @@
     if (state.phase !== 'nope' || !state.pending) fail('現在沒有可反制的行動');
     var p = state.players[playerId];
     if (!p || !p.alive) fail('已淘汰玩家不能出休想');
+    if (state.pending.nopeCount === 0 && playerId === state.pending.actor) fail('不能休想自己的行動');
     if (state.pending.nopeBy[state.pending.nopeBy.length - 1] === playerId) fail('不能連續自己反制自己，要等其他人');
     if (countIn(p.hand, 'nope') < 1) fail('你沒有休想卡');
     removeCards(p.hand, ['nope']);
@@ -194,9 +195,14 @@
       else if (card === 'shuffle') { shuffle(state.deck, rngOf(state)); log(state, actor.name + ' 把牌庫洗混了🌀'); state.phase = 'play'; }
       else if (card === 'future') { result.peek = state.deck.slice(0, 3); state.phase = 'play'; }
       else if (card === 'favor') {
-        state.pending = { actor: pending.actor, targetId: pending.targetId, kind: 'favorChoice' };
-        state.phase = 'favorChoice';
-        result.needsFavorChoice = true;
+        if (!state.players[pending.targetId].hand.length) {
+          log(state, state.players[pending.targetId].name + ' 沒有手牌可交。');
+          state.phase = 'play'; result.noFavor = true;
+        } else {
+          state.pending = { actor: pending.actor, targetId: pending.targetId, kind: 'favorChoice' };
+          state.phase = 'favorChoice';
+          result.needsFavorChoice = true;
+        }
       }
     } else if (pending.kind === 'pair') {
       var target = state.players[pending.targetId];
@@ -206,7 +212,7 @@
         var idx = Math.floor(rng() * target.hand.length);
         var stolen = target.hand.splice(idx, 1)[0];
         actor.hand.push(stolen);
-        result.stolen = stolen;
+        result.stolen = stolen; result.stolenFrom = pending.targetId;
         log(state, actor.name + ' 隨機偷走 ' + target.name + ' 一張手牌。');
       }
       state.phase = 'play';
@@ -215,7 +221,7 @@
       var i2 = t2.hand.indexOf(pending.namedCard);
       if (i2 >= 0) {
         t2.hand.splice(i2, 1); actor.hand.push(pending.namedCard);
-        result.stolen = pending.namedCard;
+        result.stolen = pending.namedCard; result.stolenFrom = pending.targetId;
         log(state, t2.name + ' 交出「' + CARDS[pending.namedCard].name + '」給 ' + actor.name + '。');
       } else log(state, t2.name + ' 沒有「' + CARDS[pending.namedCard].name + '」，什麼都沒拿到。');
       state.phase = 'play';

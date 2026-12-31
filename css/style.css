@@ -77,7 +77,6 @@ input[type=text]{width:100%;padding:13px 15px;border-radius:14px;border:2px soli
 .fan-5{transform:translateX(-50%) rotate(26deg) translateY(16px);z-index:1;animation-delay:.24s}
 @keyframes fan-in{from{opacity:0;margin-bottom:-46px}to{opacity:1;margin-bottom:0}}
 .hero-logo{width:86px;height:86px;border-radius:50%;border:3px solid rgba(255,255,255,.85);box-shadow:0 12px 28px rgba(0,0,0,.4);margin-top:-30px;position:relative;z-index:6;animation:bob 2.6s ease-in-out infinite;background:#fff}
-.hero .logo-title{font-size:clamp(2.6rem,12vw,4rem);line-height:1.1;margin-top:4px;background:linear-gradient(180deg,#fff,#ffe3ec 55%,#ffd166);-webkit-background-clip:text;background-clip:text;color:transparent;filter:drop-shadow(0 3px 0 rgba(90,24,154,.65))}
 .hero .logo-sub{font-size:.95rem}
 .hero-tagline{font-weight:800;font-size:1.05rem;line-height:1.6;text-shadow:0 2px 8px rgba(43,16,85,.6);margin:12px 0 10px}
 .hero-badges{display:flex;gap:8px;justify-content:center;flex-wrap:wrap}
@@ -112,3 +111,16 @@ input[type=text]{width:100%;padding:13px 15px;border-radius:14px;border:2px soli
   .card-fan{height:190px}
   .fan-card{width:128px}
 }
+
+/* ---------- 狀態/事件橫幅與偷牌展示 ---------- */
+.status-banner{background:linear-gradient(90deg,#ffd166,#ff8fab);color:#4a2400;border-radius:18px;padding:15px 16px;font-weight:900;font-size:1.18rem;text-align:center;margin:10px 0;box-shadow:0 8px 20px rgba(20,0,60,.3)}
+.event-banner{background:rgba(255,255,255,.95);color:#5a189a;border-radius:14px;padding:10px 14px;font-weight:800;text-align:center;margin:8px 0}
+#gain-root:empty{display:none}
+.gain-back{position:fixed;inset:0;background:rgba(20,5,45,.72);display:flex;align-items:center;justify-content:center;z-index:70;padding:16px}
+.gain-box{background:#fffaf0;border-radius:26px;padding:22px 20px;width:100%;max-width:340px;text-align:center;box-shadow:0 20px 44px rgba(0,0,0,.45)}
+.gain-title{font-size:1.45rem;font-weight:900;color:#5a189a;margin-bottom:12px}
+.gain-card{max-width:230px;margin:0 auto;animation:gain-in .45s ease both}
+.gain-box p{font-weight:800;color:#5b5566}
+@keyframes gain-in{0%{transform:scale(.5) translateY(30px);opacity:0}70%{transform:scale(1.06)}100%{transform:scale(1);opacity:1}}
+.player-chip.current{animation:chip-pulse 1s ease-in-out infinite}
+@keyframes chip-pulse{0%,100%{transform:scale(1)}50%{transform:scale(1.09)}}

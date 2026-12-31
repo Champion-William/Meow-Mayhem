@@ -19,7 +19,7 @@ class Client {
           this.waiters = this.waiters.filter(w => !w(this.view));
           if (!this.ready) { this.ready = true; clearTimeout(to); resolve(); }
         }
-        if (msg.type === 'error') console.log(`  [${this.name}] 伺服器錯誤:`, msg.message);
+        if (msg.type === 'error') { this.lastError = msg; console.log(`  [${this.name}] 伺服器錯誤:`, msg.message); }
       };
     });
   }
@@ -51,6 +51,16 @@ assert(true, '開局每人 8 張手牌');
 // 資訊隔離檢查：view 不應含他人手牌內容欄位
 const raw = JSON.stringify(p2.view);
 assert(!raw.includes('"deck":') && !raw.includes(host.token), '資訊隔離（無牌庫/他人 token）');
+// 遊戲開始後加入：應收到 fatal 錯誤，不卡住
+const late = new Client('遲到者');
+await new Promise(resolve => {
+  late.ws = new WebSocket(SERVER.replace('https://', 'wss://') + `/rooms/${room.code}/ws`);
+  late.ws.onopen = () => late.ws.send(JSON.stringify({ type: 'hello', token: null, name: '遲到者' }));
+  late.ws.onmessage = ev => { const m = JSON.parse(ev.data); if (m.type === 'error') { late.lastError = m; resolve(); } };
+  setTimeout(resolve, 8000);
+});
+assert(late.lastError?.fatal && late.lastError.message.includes('遊戲已開始'), '開始後加入收到 fatal 錯誤：' + late.lastError?.message);
+try { late.ws.close(); } catch {}
 const clients = [host, p2, p3];
 const byId = id => clients.find(c => c.id === id);
 
@@ -105,6 +115,10 @@ const p2token = p2.token; p2.ws.close(); await sleep(500);
 const p2b = new Client('玩家二');
 await p2b.connect(room.code, p2token);
 assert(p2b.id === p2.id, '斷線重連回同一座位');
+// 房主主動離開 -> 房間解散，其他人收到 dissolved
+host.send({ type: 'leave' });
+await p2b.waitFor(v => v.dissolved || v.phase === 'dissolved', '房主離開解散', 8000);
+assert(true, '房主離開，房間解散並通知其他玩家');
 clients.forEach(c => { try { c.ws.close(); } catch {} });
 try { p2b.ws.close(); } catch {}
 console.log('\n線上整合測試全過');

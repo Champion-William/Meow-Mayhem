@@ -5,8 +5,9 @@
   var E = (typeof module !== 'undefined' && module.exports)
     ? require('../js/engine.js') : root.MeowEngine;
 
-  var NOPE_WINDOW_MS = 20000;      // 休想反制窗口
+  var NOPE_WINDOW_MS = 10000;      // 休想反制窗口
   var CHOICE_TIMEOUT_MS = 60000;   // 恩惠/五張/拆除選擇逾時自動處理
+  var HOST_GRACE_MS = 30000;       // 房主斷線寬限，逾時解散房間
 
   function fail(msg) { var e = new Error(msg); e.code = 'ILLEGAL'; throw e; }
   function uid() {
@@ -22,7 +23,8 @@
     return {
       code: code, phase: 'lobby', hostId: host.id,
       players: [host], seatMap: [], game: null,
-      version: 1, nopePasses: [], deadline: null, peek: null,
+      version: 1, nopePasses: [], deadline: null, peek: null, gain: null, eventSeq: 0,
+      dissolved: false, hostOfflineSince: null, hostGraceAt: null,
       notice: '房間建立！把房號分享給朋友吧。', createdAt: Date.now()
     };
   }
@@ -31,9 +33,35 @@
   function participants(s) { return s.players.filter(function (p) { return p.playing; }); }
   function seatOf(s, playerId) { return s.seatMap.indexOf(playerId); }
   function touch(s) { s.version += 1; }
+  function alarmAtOf(s) {
+    var times = [];
+    if (s.deadline) times.push(s.deadline.at);
+    if (s.hostGraceAt) times.push(s.hostGraceAt);
+    return times.length ? Math.min.apply(null, times) : null;
+  }
+  // 私下通知拿到牌的人（viewFor 只送給本人）
+  function setGain(s, playerId, card, fromId, kind) {
+    if (!card) return;
+    s.eventSeq += 1;
+    s.gain = { id: s.eventSeq, playerId: playerId, card: card, fromId: fromId || null, kind: kind };
+  }
+  function dissolveRoom(s) {
+    s.dissolved = true; s.phase = 'dissolved'; s.deadline = null; s.hostGraceAt = null;
+    s.notice = '主持人已離開，房間結束。'; touch(s);
+  }
+  function onReconnect(s, playerId) {
+    var p = byId(s, playerId); if (!p) return;
+    p.connected = true;
+    if (playerId === s.hostId && s.hostGraceAt) {
+      s.hostGraceAt = null; s.hostOfflineSince = null;
+      s.notice = '主持人已重連，遊戲繼續。';
+    }
+    touch(s);
+  }
 
   function joinRoom(s, name) {
-    if (s.phase !== 'lobby') fail('遊戲已經開始，無法加入');
+    if (s.dissolved) fail('主持人已離開，房間已結束');
+    if (s.phase !== 'lobby') fail('遊戲已開始，無法加入');
     var max = participants(s).length >= 5 ? s.players.length : 6;
     if (s.players.length >= 6 || participants(s).length >= 5) fail('房間已滿（最多 5 位參賽玩家）');
     var p = { id: uid(), token: uid() + uid(), name: cleanName(name),
@@ -50,7 +78,7 @@
     if (parts.length < 2 || parts.length > 5) fail('參賽玩家需為 2～5 人（目前 ' + parts.length + ' 人）');
     s.seatMap = parts.map(function (p) { return p.id; });
     s.game = E.createGame(parts.map(function (p) { return p.name; }));
-    s.phase = 'playing'; s.nopePasses = []; s.deadline = null; s.peek = null;
+    s.phase = 'playing'; s.nopePasses = []; s.deadline = null; s.peek = null; s.gain = null;
     s.notice = '遊戲開始！每人 8 張手牌。'; touch(s);
   }
 
@@ -79,14 +107,23 @@
     } else s.deadline = null;
   }
   function resolveNope(s, now) {
-    var actorSeat = s.game.pending.actor;
+    var pending = s.game.pending;
+    var actorSeat = pending.actor;
+    var actorName = s.game.players[actorSeat].name;
+    var describe = E.describe(pending);
     var result = E.resolvePending(s.game);
     s.nopePasses = []; s.deadline = null; s.peek = null;
     if (result.peek) s.peek = { playerId: s.seatMap[actorSeat], cards: result.peek };
-    if (result.cancelled) s.notice = '🚫 休想成功，行動被取消！';
-    else if (s.game.phase === 'favorChoice') s.notice = '🎁 等待對方選一張手牌交出…';
-    else if (s.game.phase === 'fiveChoice') s.notice = '🃏 等待從棄牌堆選牌…';
-    else s.notice = '行動生效！';
+    if (result.stolen) setGain(s, s.seatMap[actorSeat], result.stolen,
+      result.stolenFrom != null ? s.seatMap[result.stolenFrom] : null, pending.kind);
+    if (result.cancelled) s.notice = '🚫 休想成功，' + actorName + ' 的' + describe + '被取消了！';
+    else if (s.game.phase === 'favorChoice') s.notice = '🎁 ' + actorName + ' 的恩惠卡生效，等待 ' +
+      s.game.players[s.game.pending.targetId].name + ' 選一張手牌交出…';
+    else if (s.game.phase === 'fiveChoice') s.notice = '🃏 ' + actorName + ' 的五張組合技生效，等待他從棄牌堆選牌…';
+    else if (result.stolen) s.notice = '🃏 ' + actorName + ' 偷到一張手牌！';
+    else if (pending.kind === 'pair' || pending.kind === 'triple') s.notice = '🃏 ' + actorName + ' 什麼都沒偷到。';
+    else if (result.noFavor) s.notice = '🎁 對方沒有手牌，恩惠卡沒有效果。';
+    else s.notice = '✅ ' + actorName + ' 的' + describe + '生效！';
     setChoiceDeadline(s, now); touch(s);
     return result;
   }
@@ -103,8 +140,17 @@
       me.opIds.push(msg.opId);
       if (me.opIds.length > 60) me.opIds.shift();
     }
+    if (s.dissolved) fail('主持人已離開，房間已結束');
     var seat = seatOf(s, playerId);
     switch (msg.type) {
+      case 'leave':
+        if (playerId === s.hostId) { dissolveRoom(s); break; }
+        me.connected = false;
+        if (s.phase === 'lobby') {
+          s.players = s.players.filter(function (x) { return x.id !== playerId; });
+          s.notice = me.name + ' 離開了房間。';
+        } else s.notice = me.name + ' 離開了（座位保留，可重連）。';
+        touch(s); break;
       case 'toggleHostPlays':
         if (playerId !== s.hostId) fail('只有房主可以調整');
         if (s.phase !== 'lobby') fail('遊戲已開始');
@@ -127,7 +173,7 @@
         E.declareAction(s.game, seat, action);
         s.nopePasses = [];
         s.deadline = { kind: 'nope', at: now + NOPE_WINDOW_MS };
-        s.notice = '🚫 休想反制時間！' + me.name + ' 出了牌，其他人可以出休想。';
+        s.notice = '🚫 ' + me.name + ' 出了' + E.describe(s.game.pending) + '，其他人有 10 秒可以出休想反制。';
         touch(s);
         maybeResolveNope(s, now); // 無人可反制時立即結算
         break;
@@ -138,7 +184,7 @@
         E.applyNope(s.game, seat);
         s.nopePasses = [];
         s.deadline = { kind: 'nope', at: now + NOPE_WINDOW_MS };
-        s.notice = '🚫 ' + me.name + ' 出了休想卡！可以再反制。';
+        s.notice = '🚫 ' + me.name + ' 出了休想卡（共 ' + s.game.pending.nopeCount + ' 張，' + (s.game.pending.nopeCount % 2 ? '目前行動會被取消' : '目前行動會生效') + '），其他人有 10 秒可以再反制。';
         touch(s); maybeResolveNope(s, now); break;
       }
       case 'passNope': {
@@ -149,14 +195,16 @@
       case 'favorChoice': {
         if (!s.game || s.game.phase !== 'favorChoice') fail('現在不是恩惠選牌階段');
         if (s.seatMap[s.game.pending.targetId] !== playerId) fail('不是你選牌');
-        E.resolveFavor(s.game, msg.cardId);
-        s.deadline = null; s.notice = '🎁 手牌已交出，繼續回合。'; touch(s); break;
+        var favorActor = s.game.pending.actor, favorCard = E.resolveFavor(s.game, msg.cardId);
+        setGain(s, s.seatMap[favorActor], favorCard, playerId, 'favor');
+        s.deadline = null; s.notice = '🎁 ' + me.name + ' 交出一張手牌，繼續回合。'; touch(s); break;
       }
       case 'fiveChoice': {
         if (!s.game || s.game.phase !== 'fiveChoice') fail('現在不是五張組合技選牌階段');
         if (s.seatMap[s.game.pending.actor] !== playerId) fail('不是你選牌');
-        E.resolveFive(s.game, msg.discardIndex);
-        s.deadline = null; s.notice = '🃏 已從棄牌堆拿牌，繼續回合。'; touch(s); break;
+        var fiveCard = E.resolveFive(s.game, msg.discardIndex);
+        setGain(s, playerId, fiveCard, null, 'five');
+        s.deadline = null; s.notice = '🃏 ' + me.name + ' 從棄牌堆拿了一張牌，繼續回合。'; touch(s); break;
       }
       case 'draw': {
         if (s.phase !== 'playing' || seat < 0) fail('你不在這局遊戲中');
@@ -175,41 +223,49 @@
       }
       default: fail('未知操作：' + msg.type);
     }
-    return { alarmAt: s.deadline ? s.deadline.at : null };
+    return { alarmAt: alarmAtOf(s) };
   }
 
   // 逾時處理（DO alarm 觸發）
   function handleTimeout(s, now) {
     now = now || Date.now();
-    if (!s.deadline || now < s.deadline.at) return { alarmAt: s.deadline ? s.deadline.at : null };
+    if (s.hostGraceAt && now >= s.hostGraceAt) {
+      var host = byId(s, s.hostId);
+      if (!host || !host.connected) { dissolveRoom(s); return { alarmAt: null }; }
+      s.hostGraceAt = null; s.hostOfflineSince = null;
+    }
+    if (!s.deadline || now < s.deadline.at) return { alarmAt: alarmAtOf(s) };
     var kind = s.deadline.kind;
     try {
       if (kind === 'nope' && s.game && s.game.phase === 'nope') resolveNope(s, now);
       else if (kind === 'favorChoice' && s.game.phase === 'favorChoice') {
         var target = s.game.players[s.game.pending.targetId];
-        E.resolveFavor(s.game, target.hand[0] || null);
+        var fActor = s.game.pending.actor, fFrom = s.seatMap[s.game.pending.targetId];
+        setGain(s, s.seatMap[fActor], E.resolveFavor(s.game, target.hand[0] || null), fFrom, 'favor');
         s.deadline = null; s.notice = '🎁 逾時，系統自動交出一張手牌。'; touch(s);
       } else if (kind === 'fiveChoice' && s.game.phase === 'fiveChoice') {
-        E.resolveFive(s.game, s.game.discard.length - 1);
+        setGain(s, s.seatMap[s.game.pending.actor], E.resolveFive(s.game, s.game.discard.length - 1), null, 'five');
         s.deadline = null; s.notice = '🃏 逾時，系統自動從棄牌堆拿一張。'; touch(s);
       } else if (kind === 'defusePlace' && s.game.phase === 'defusePlace') {
         E.defuseAndPlace(s.game, s.game.pending.actor, 'random');
         s.deadline = null; s.notice = '✂️ 逾時，危機貓被隨機放回牌庫。'; touch(s);
       } else s.deadline = null;
     } catch (e) { s.deadline = null; }
-    return { alarmAt: s.deadline ? s.deadline.at : null };
+    return { alarmAt: alarmAtOf(s) };
   }
 
-  function onDisconnect(s, playerId) {
+  function onDisconnect(s, playerId, now) {
+    now = now || Date.now();
     var p = byId(s, playerId);
-    if (!p) return;
+    if (!p) return { alarmAt: alarmAtOf(s) };
     p.connected = false;
-    // 等候室房主離線：轉移給最早加入且在線的玩家
-    if (s.phase === 'lobby' && playerId === s.hostId) {
-      var next = s.players.find(function (x) { return x.id !== playerId && x.connected; });
-      if (next) { s.hostId = next.id; s.notice = '房主離線，' + next.name + ' 成為新房主。'; }
+    if (playerId === s.hostId && !s.dissolved) {
+      s.hostOfflineSince = now;
+      s.hostGraceAt = now + HOST_GRACE_MS;
+      s.notice = '⚠️ 主持人斷線了，' + Math.round(HOST_GRACE_MS / 1000) + ' 秒內未重連，房間將結束。';
     }
     touch(s);
+    return { alarmAt: alarmAtOf(s) };
   }
 
   // 唯一送往前端的檢視：自己的手牌 + 公開狀態。絕不含牌庫順序/他人手牌。
@@ -220,7 +276,9 @@
     var view = {
       code: s.code, phase: s.phase, version: s.version, notice: s.notice,
       hostId: s.hostId, myId: playerId, isHost: playerId === s.hostId,
-      deadline: s.deadline,
+      deadline: s.deadline, dissolved: !!s.dissolved,
+      hostOffline: !!(s.hostGraceAt), hostGraceAt: s.hostGraceAt || null,
+      gain: s.gain && s.gain.playerId === playerId ? s.gain : null,
       players: s.players.map(function (p) {
         var seat = seatOf(s, p.id);
         return {
@@ -246,6 +304,7 @@
           cards: g.pending.cards ? g.pending.cards.slice() : null,
           namedCard: g.pending.namedCard || null,
           nopeCount: g.pending.nopeCount || 0,
+          nopeByIds: (g.pending.nopeBy || []).map(function (seat) { return s.seatMap[seat]; }),
           describe: g.pending.cards ? E.describe(g.pending) : null
         };
       }
@@ -262,8 +321,9 @@
 
   var api = { createRoom: createRoom, joinRoom: joinRoom, byToken: byToken, byId: byId,
     handleAction: handleAction, handleTimeout: handleTimeout, onDisconnect: onDisconnect,
+    onReconnect: onReconnect, dissolveRoom: dissolveRoom, alarmAtOf: alarmAtOf,
     viewFor: viewFor, nopeEligible: nopeEligible,
-    NOPE_WINDOW_MS: NOPE_WINDOW_MS, CHOICE_TIMEOUT_MS: CHOICE_TIMEOUT_MS };
+    NOPE_WINDOW_MS: NOPE_WINDOW_MS, CHOICE_TIMEOUT_MS: CHOICE_TIMEOUT_MS, HOST_GRACE_MS: HOST_GRACE_MS };
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
   root.MeowRoomCore = api;
 })(typeof window !== 'undefined' ? window : globalThis);
