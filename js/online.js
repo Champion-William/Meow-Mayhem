@@ -3,7 +3,8 @@
 (function (root) {
   'use strict';
   var SERVER = 'https://meow-mayhem.champion-william.workers.dev';
-  var UI = root.MeowUI, CARDS = root.MeowCards.CARDS;
+  // MeowUI 由 ui.js 提供，延遲到 showEntry 才取得，避免載入順序造成 undefined
+  var UI = null, CARDS = root.MeowCards.CARDS;
   var app = document.getElementById('app');
   var ws = null, view = null, session = null, selected = [], onHome = null;
   var reconnectTimer = null, countdownTimer = null, intentionalClose = false;
@@ -28,6 +29,7 @@
   }
 
   function showEntry(homeCb) {
+    UI = root.MeowUI;
     onHome = homeCb; intentionalClose = true;
     if (ws) { try { ws.close(); } catch (e) {} ws = null; }
     var saved = loadSession();
