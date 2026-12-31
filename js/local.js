@@ -15,12 +15,23 @@
   // ---------- 首頁 ----------
   function showHome() {
     state = null;
-    h('<div class="logo-wrap"><img src="assets/logo.svg" alt="喵星危機 Logo">'
+    h('<section class="hero">'
+      + '<span class="hero-paw paw-a">🐾</span><span class="hero-paw paw-b">🐾</span><span class="hero-paw paw-c">✨</span>'
+      + '<div class="card-fan" aria-hidden="true">'
+      + '<img class="fan-card fan-1" src="assets/nope.svg" alt="">'
+      + '<img class="fan-card fan-2" src="assets/defuse.svg" alt="">'
+      + '<img class="fan-card fan-3" src="assets/bomb.svg" alt="">'
+      + '<img class="fan-card fan-4" src="assets/attack.svg" alt="">'
+      + '<img class="fan-card fan-5" src="assets/cat4.svg" alt="">'
+      + '</div>'
+      + '<img class="hero-logo" src="assets/logo.svg" alt="喵星危機 Logo">'
       + '<div class="logo-title">喵星危機</div><div class="logo-sub">MEOW MAYHEM</div>'
-      + '<p>抽到危機貓又沒拆除就淘汰，最後存活的貓獲勝！</p></div>'
-      + '<div class="panel"><button class="btn-primary" id="btn-online">🌐 線上多人遊玩（2～5 人）</button>'
+      + '<p class="hero-tagline">抽到危機貓又沒拆除就淘汰，<br>最後存活的貓獲勝！</p>'
+      + '<div class="hero-badges"><span>🐱 2～5 人</span><span>🌐 線上多人</span><span>📱 各用自己的手機</span></div>'
+      + '</section>'
+      + '<div class="panel home-actions"><button class="btn-primary btn-hero" id="btn-online">🌐 線上多人遊玩（2～5 人）</button>'
       + '<button class="btn-secondary" id="btn-rules">📖 遊戲規則與卡牌圖鑑</button></div>'
-      + '<p style="text-align:center;color:#fff;opacity:.85">© 2026 Champion All Rights Reserved.<br>網頁設計：Champion AI</p>');
+      + '<p class="trademark">© 2026 Champion All Rights Reserved.<br>網頁設計：Champion AI</p>');
     document.getElementById('btn-rules').onclick = showRules;
     document.getElementById('btn-online').onclick = function () {
       window.MeowOnline.showEntry(showHome);

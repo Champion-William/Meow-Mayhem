@@ -68,16 +68,26 @@
     if (ws) { try { ws.close(); } catch (e) {} ws = null; }
     var saved = loadSession();
     var preset = presetCode ? String(presetCode).trim().toUpperCase() : '';
-    h('<div class="panel"><h2>🌐 線上多人遊玩</h2>'
-      + '<p>每個人用自己的手機，輸入房號加入同一局。手牌只有自己看得到。</p>'
+    h('<div class="entry-head"><h2>🌐 線上多人遊玩</h2>'
+      + '<p>每個人用自己的手機加入同一局，手牌只有自己看得到。</p></div>'
       + (saved && saved.code !== preset ? '<button class="btn-primary" id="btn-reconnect">↩️ 重連房間 ' + UI.esc(saved.code) + '</button>' : '')
-      + '<h3>你的暱稱</h3><input type="text" id="nick" maxlength="12" placeholder="輸入暱稱" value="' + UI.esc(saved && saved.name || '') + '">'
-      + '<label style="display:flex;gap:8px;align-items:center;font-weight:800;margin:10px 0">'
-      + '<input type="checkbox" id="host-plays" checked style="width:22px;height:22px"> 建立房間時我也要參賽</label>'
-      + '<button class="btn-primary" id="btn-create">🏠 建立房間</button>'
-      + '<h3>加入房間</h3><input type="text" id="join-code" maxlength="6" placeholder="輸入 6 碼房號" value="' + UI.esc(preset) + '" style="text-transform:uppercase;letter-spacing:.3em;text-align:center;font-size:1.3rem">'
-      + '<button class="btn-secondary" id="btn-join">🚪 加入房間</button>'
-      + '<button class="btn-ghost" id="btn-home" style="color:#5a189a;background:#efe8fb">回首頁</button></div>');
+      + '<div class="nick-bar"><label for="nick">🐱 你的暱稱</label>'
+      + '<input type="text" id="nick" maxlength="12" placeholder="輸入暱稱" value="' + UI.esc(saved && saved.name || '') + '"></div>'
+      + '<div class="entry-grid">'
+      // 框一：建立房間
+      + '<section class="panel entry-card entry-create">'
+      + '<div class="entry-icon">🏠</div><h3>建立房間</h3>'
+      + '<p>開一間新房間，拿到房號後分享給朋友加入。</p>'
+      + '<label class="host-plays"><input type="checkbox" id="host-plays" checked> 我也要參賽</label>'
+      + '<button class="btn-primary" id="btn-create">建立房間 🐾</button></section>'
+      // 框二：加入房間
+      + '<section class="panel entry-card entry-join">'
+      + '<div class="entry-icon">🚪</div><h3>加入房間</h3>'
+      + '<p>輸入朋友給你的 6 碼房號，加入他們的房間。</p>'
+      + '<input type="text" id="join-code" maxlength="6" placeholder="輸入 6 碼房號" value="' + UI.esc(preset) + '" autocomplete="off" autocapitalize="characters">'
+      + '<button class="btn-join" id="btn-join">加入房間 🐾</button></section>'
+      + '</div>'
+      + '<button class="btn-ghost" id="btn-home">← 回首頁</button>');
     if (preset) {
       var nickEl = document.getElementById('nick');
       if (nickEl && !nickEl.value) nickEl.focus();

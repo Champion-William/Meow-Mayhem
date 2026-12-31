@@ -61,3 +61,54 @@ input[type=text]{width:100%;padding:13px 15px;border-radius:14px;border:2px soli
 .rules li{margin:7px 0;line-height:1.55}
 .card-gallery{display:grid;grid-template-columns:repeat(auto-fill,minmax(100px,1fr));gap:10px}
 @media(min-width:700px){.hand{grid-template-columns:repeat(auto-fill,minmax(128px,1fr))}}
+
+/* ---------- 首頁封面 ---------- */
+.hero{position:relative;text-align:center;color:#fff;padding:26px 10px 8px;overflow:hidden}
+.hero-paw{position:absolute;font-size:1.6rem;opacity:.55;animation:bob 3.4s ease-in-out infinite;pointer-events:none}
+.paw-a{top:12px;left:6%;transform:rotate(-18deg)}
+.paw-b{top:64px;right:5%;animation-delay:.7s}
+.paw-c{top:8px;right:20%;font-size:1.2rem;animation-delay:1.2s}
+.card-fan{position:relative;height:158px;margin:2px auto 0;max-width:420px}
+.fan-card{position:absolute;left:50%;bottom:0;width:104px;aspect-ratio:1;object-fit:cover;border-radius:16px;border:3px solid #fff;box-shadow:0 12px 24px rgba(20,0,60,.45);transform-origin:50% 115%;animation:fan-in .55s ease both}
+.fan-1{transform:translateX(-50%) rotate(-26deg) translateY(16px);z-index:1}
+.fan-2{transform:translateX(-50%) rotate(-13deg) translateY(4px);z-index:2;animation-delay:.06s}
+.fan-3{transform:translateX(-50%) rotate(0deg) translateY(-4px) scale(1.1);z-index:5;animation-delay:.12s}
+.fan-4{transform:translateX(-50%) rotate(13deg) translateY(4px);z-index:2;animation-delay:.18s}
+.fan-5{transform:translateX(-50%) rotate(26deg) translateY(16px);z-index:1;animation-delay:.24s}
+@keyframes fan-in{from{opacity:0;margin-bottom:-46px}to{opacity:1;margin-bottom:0}}
+.hero-logo{width:86px;height:86px;border-radius:50%;border:3px solid rgba(255,255,255,.85);box-shadow:0 12px 28px rgba(0,0,0,.4);margin-top:-30px;position:relative;z-index:6;animation:bob 2.6s ease-in-out infinite;background:#fff}
+.hero .logo-title{font-size:clamp(2.6rem,12vw,4rem);line-height:1.1;margin-top:4px;background:linear-gradient(180deg,#fff,#ffe3ec 55%,#ffd166);-webkit-background-clip:text;background-clip:text;color:transparent;filter:drop-shadow(0 3px 0 rgba(90,24,154,.65))}
+.hero .logo-sub{font-size:.95rem}
+.hero-tagline{font-weight:800;font-size:1.05rem;line-height:1.6;text-shadow:0 2px 8px rgba(43,16,85,.6);margin:12px 0 10px}
+.hero-badges{display:flex;gap:8px;justify-content:center;flex-wrap:wrap}
+.hero-badges span{background:rgba(255,255,255,.2);border:1.5px solid rgba(255,255,255,.55);backdrop-filter:blur(4px);border-radius:999px;padding:6px 13px;font-weight:800;font-size:.88rem}
+.home-actions{margin-top:18px}
+.btn-hero{font-size:1.3rem;padding:18px 20px;border-radius:20px}
+.trademark{text-align:center;color:#fff;opacity:.88;font-size:.9rem;line-height:1.7}
+
+/* ---------- 線上入口：兩個框 ---------- */
+.entry-head{text-align:center;color:#fff;padding:14px 6px 2px}
+.entry-head h2{font-size:clamp(1.7rem,7vw,2.3rem);font-weight:900;text-shadow:0 3px 0 rgba(90,24,154,.5)}
+.entry-head p{font-weight:700;opacity:.95;text-shadow:0 2px 8px rgba(43,16,85,.55);margin:6px 0}
+.nick-bar{display:flex;align-items:center;gap:12px;background:rgba(255,250,240,.96);border-radius:20px;padding:12px 16px;box-shadow:0 10px 26px rgba(20,0,60,.3);margin:12px 0 4px}
+.nick-bar label{font-weight:900;white-space:nowrap;color:#5a189a}
+.nick-bar input{margin:0;flex:1;min-width:0}
+.entry-grid{display:grid;grid-template-columns:1fr;gap:4px}
+.entry-card{text-align:center;border-top:8px solid #ffd166;display:flex;flex-direction:column}
+.entry-create{border-top-color:#f77f00}
+.entry-join{border-top-color:#6a4c93}
+.entry-icon{font-size:2.6rem;line-height:1.15}
+.entry-card h3{font-size:1.45rem;font-weight:900;margin:2px 0}
+.entry-create h3{color:#b35400}
+.entry-join h3{color:#5a189a}
+.entry-card p{color:#5b5566;font-weight:700;line-height:1.55;margin:4px 0 10px;flex:1}
+.host-plays{display:flex;gap:9px;align-items:center;justify-content:center;font-weight:900;margin:6px 0 10px;cursor:pointer;background:#fff3d6;border-radius:14px;padding:12px}
+.host-plays input{width:24px;height:24px;accent-color:#f77f00}
+.entry-card #join-code{text-transform:uppercase;letter-spacing:.32em;text-align:center;font-size:1.35rem;font-weight:900;padding:15px 10px;margin:2px 0 10px;border-color:#cbb8e8;background:#f7f2ff}
+.entry-card #join-code:focus{outline:3px solid #ffd166;border-color:#6a4c93}
+.btn-join{background:linear-gradient(180deg,#9b5de5,#5a189a);color:#fff;box-shadow:0 5px 0 #3c096c,0 10px 20px rgba(0,0,0,.25);width:100%;font-size:1.15rem;margin:8px 0}
+@media(min-width:700px){
+  .entry-grid{grid-template-columns:1fr 1fr;gap:16px}
+  .card-fan{height:190px}
+  .fan-card{width:128px}
+}
