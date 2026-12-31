@@ -5,7 +5,6 @@
 
 ## 目前狀態
 
-- ✅ 本機輪流遊玩（2～5 人，同一台手機傳遞，手牌私密確認）
 - ✅ **線上多人遊玩**（每人自己的手機）：建立房間產生 6 碼房號、輸入房號＋暱稱加入、等候室、房主可選是否參賽、WebSocket 即時同步、斷線重連回座位
 - ✅ 完整規則：跳過／攻擊累積／預見未來／洗混／恩惠／休想連續反制（奇偶結算）／拆除自選放回位置／兩張・三張・五張不同組合技／淘汰與勝利
 - ✅ 13 種卡牌各有獨立原創插畫（`assets/`）
@@ -33,7 +32,7 @@ css/style.css     樣式（手機優先）
 js/cards.js       卡牌定義
 js/engine.js      規則引擎（純邏輯，瀏覽器與 Node 共用，線上將搬到伺服器）
 js/ui.js          卡牌/Modal/Toast 呈現
-js/local.js       本機輪流模式流程（私密傳遞、休想逐位確認）
+js/local.js       首頁與規則/圖鑑畫面（本機模式已移除，只留線上遊玩）
 js/online.js      線上多人模式（WebSocket 連 Worker）
 worker/room-core.js  線上房間核心邏輯（伺服器權威，可 Node 測試）
 worker/worker.js     Cloudflare Worker 入口 + Durable Object（每房一個）
@@ -43,7 +42,7 @@ assets/*.svg      13 種卡牌原創插畫 + Logo
 tests/            規則測試
 ```
 
-## 本機執行與測試
+## 本地執行與測試
 
 直接用瀏覽器開 `index.html`，或起靜態伺服器：
 

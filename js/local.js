@@ -18,11 +18,9 @@
     h('<div class="logo-wrap"><img src="assets/logo.svg" alt="喵星危機 Logo">'
       + '<div class="logo-title">喵星危機</div><div class="logo-sub">MEOW MAYHEM</div>'
       + '<p>抽到危機貓又沒拆除就淘汰，最後存活的貓獲勝！</p></div>'
-      + '<div class="panel"><button class="btn-primary" id="btn-local">📱 本機輪流遊玩（2～5 人）</button>'
-      + '<button class="btn-secondary" id="btn-online">🌐 線上多人遊玩</button>'
+      + '<div class="panel"><button class="btn-primary" id="btn-online">🌐 線上多人遊玩（2～5 人）</button>'
       + '<button class="btn-secondary" id="btn-rules">📖 遊戲規則與卡牌圖鑑</button></div>'
       + '<p style="text-align:center;color:#fff;opacity:.85">© 2026 Champion All Rights Reserved.<br>網頁設計：Champion AI</p>');
-    document.getElementById('btn-local').onclick = showSetup;
     document.getElementById('btn-rules').onclick = showRules;
     document.getElementById('btn-online').onclick = function () {
       window.MeowOnline.showEntry(showHome);
