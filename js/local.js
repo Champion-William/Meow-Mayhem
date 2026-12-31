@@ -335,5 +335,12 @@
     document.getElementById('home').onclick = showHome;
   }
 
-  showHome();
+  // 朋友點房間網址（?room=XXXXXX）進來：直接進線上模式並預填房號，不自動加入
+  var roomParam = '';
+  try { roomParam = (new URLSearchParams(window.location.search).get('room') || '').trim().toUpperCase(); } catch (e) {}
+  if (/^[A-Z0-9]{6}$/.test(roomParam) && window.MeowOnline) {
+    window.MeowOnline.showEntry(showHome, roomParam);
+  } else {
+    showHome();
+  }
 })();

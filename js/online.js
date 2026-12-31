@@ -28,23 +28,63 @@
     return p ? p.name : '玩家';
   }
 
-  function showEntry(homeCb) {
+  function roomUrl(code) {
+    return 'https://champion-william.github.io/Meow-Mayhem/?room=' + encodeURIComponent(code);
+  }
+  async function copyRoomUrl(code, btn) {
+    var url = roomUrl(code), ok = false;
+    try {
+      if (navigator.clipboard && navigator.clipboard.writeText) {
+        await navigator.clipboard.writeText(url); ok = true;
+      }
+    } catch (e) {}
+    if (!ok) {
+      // 手機瀏覽器剪貼簿 API 失敗時 fallback：暫時 textarea + execCommand
+      try {
+        var ta = document.createElement('textarea');
+        ta.value = url; ta.setAttribute('readonly', '');
+        ta.style.position = 'fixed'; ta.style.opacity = '0';
+        document.body.appendChild(ta);
+        ta.focus(); ta.select(); ta.setSelectionRange(0, url.length);
+        ok = document.execCommand('copy');
+        document.body.removeChild(ta);
+      } catch (e) {}
+    }
+    if (ok) {
+      if (btn) {
+        var old = btn.textContent;
+        btn.textContent = '✅ 已複製！';
+        setTimeout(function () { btn.textContent = old; }, 1800);
+      }
+      UI.toast('房間網址已複製，貼給朋友就能加入！');
+    } else {
+      window.prompt('複製這個房間網址給朋友：', url);
+    }
+  }
+
+  function showEntry(homeCb, presetCode) {
     UI = root.MeowUI;
     onHome = homeCb; intentionalClose = true;
     if (ws) { try { ws.close(); } catch (e) {} ws = null; }
     var saved = loadSession();
+    var preset = presetCode ? String(presetCode).trim().toUpperCase() : '';
     h('<div class="panel"><h2>🌐 線上多人遊玩</h2>'
       + '<p>每個人用自己的手機，輸入房號加入同一局。手牌只有自己看得到。</p>'
-      + (saved ? '<button class="btn-primary" id="btn-reconnect">↩️ 重連房間 ' + UI.esc(saved.code) + '</button>' : '')
+      + (saved && saved.code !== preset ? '<button class="btn-primary" id="btn-reconnect">↩️ 重連房間 ' + UI.esc(saved.code) + '</button>' : '')
       + '<h3>你的暱稱</h3><input type="text" id="nick" maxlength="12" placeholder="輸入暱稱" value="' + UI.esc(saved && saved.name || '') + '">'
       + '<label style="display:flex;gap:8px;align-items:center;font-weight:800;margin:10px 0">'
       + '<input type="checkbox" id="host-plays" checked style="width:22px;height:22px"> 建立房間時我也要參賽</label>'
       + '<button class="btn-primary" id="btn-create">🏠 建立房間</button>'
-      + '<h3>加入房間</h3><input type="text" id="join-code" maxlength="6" placeholder="輸入 6 碼房號" style="text-transform:uppercase;letter-spacing:.3em;text-align:center;font-size:1.3rem">'
+      + '<h3>加入房間</h3><input type="text" id="join-code" maxlength="6" placeholder="輸入 6 碼房號" value="' + UI.esc(preset) + '" style="text-transform:uppercase;letter-spacing:.3em;text-align:center;font-size:1.3rem">'
       + '<button class="btn-secondary" id="btn-join">🚪 加入房間</button>'
       + '<button class="btn-ghost" id="btn-home" style="color:#5a189a;background:#efe8fb">回首頁</button></div>');
+    if (preset) {
+      var nickEl = document.getElementById('nick');
+      if (nickEl && !nickEl.value) nickEl.focus();
+      UI.toast('已填入房號 ' + preset + '，輸入暱稱後點加入房間');
+    }
     document.getElementById('btn-home').onclick = function () { onHome(); };
-    if (saved) document.getElementById('btn-reconnect').onclick = function () {
+    if (saved && document.getElementById('btn-reconnect')) document.getElementById('btn-reconnect').onclick = function () {
       session = saved; connect();
     };
     document.getElementById('btn-create').onclick = async function () {
@@ -145,7 +185,8 @@
     var me = view.players.find(function (p) { return p.id === view.myId; });
     h('<div class="panel"><h2>🏠 等候室</h2>'
       + '<p style="text-align:center">房號</p><div style="text-align:center;font-size:2.6rem;font-weight:900;letter-spacing:.25em">' + UI.esc(view.code) + '</div>'
-      + '<p style="text-align:center">把房號告訴朋友，請他們在線上模式輸入加入。</p>'
+      + '<button class="btn-secondary" id="btn-copy-room">🔗 複製房間網址</button>'
+      + '<p style="text-align:center">把房間網址貼給朋友，點開就能加入；也可以告訴他們房號，在線上模式輸入加入。</p>'
       + playersBar()
       + '<p>參賽玩家 ' + parts + ' / 5 人（需要 2～5 人）</p>'
       + (view.notice ? '<p>📣 ' + UI.esc(view.notice) + '</p>' : '')
@@ -155,6 +196,7 @@
         : '<p style="font-weight:800">等待房主開始遊戲…</p>')
       + '<button class="btn-ghost" id="btn-leave" style="color:#5a189a;background:#efe8fb">離開房間</button></div>');
     document.getElementById('btn-leave').onclick = leaveRoom;
+    document.getElementById('btn-copy-room').onclick = function () { copyRoomUrl(view.code, this); };
     if (view.isHost) {
       document.getElementById('btn-toggle').onclick = function () { send({ type: 'toggleHostPlays' }); };
       document.getElementById('btn-start').onclick = function () { send({ type: 'start' }); };
