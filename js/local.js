@@ -25,12 +25,7 @@
     document.getElementById('btn-local').onclick = showSetup;
     document.getElementById('btn-rules').onclick = showRules;
     document.getElementById('btn-online').onclick = function () {
-      h('<div class="panel anim-pop"><h2>🌐 線上模式即將推出</h2>'
-        + '<p>線上模式會用 <b>Supabase</b> 做伺服器權威遊戲狀態：手牌與牌庫只存在伺服器，'
-        + '每個操作都由伺服器驗證，你的手機永遠拿不到別人的手牌。'
-        + '需要先建立 Supabase 專案並部署後端，現在還不能玩，不做假介面。</p>'
-        + '<button class="btn-primary" id="back">回首頁</button></div>');
-      document.getElementById('back').onclick = showHome;
+      window.MeowOnline.showEntry(showHome);
     };
   }
   function showRules() {

@@ -3,14 +3,15 @@
 原創多人卡牌桌遊。抽到「危機貓」又沒有拆除卡就淘汰，最後存活的玩家獲勝。
 名稱、角色與美術皆為原創；玩法為抽牌淘汰類卡牌遊戲。
 
-## 目前狀態（第一階段）
+## 目前狀態
 
 - ✅ 本機輪流遊玩（2～5 人，同一台手機傳遞，手牌私密確認）
+- ✅ **線上多人遊玩**（每人自己的手機）：建立房間產生 6 碼房號、輸入房號＋暱稱加入、等候室、房主可選是否參賽、WebSocket 即時同步、斷線重連回座位
 - ✅ 完整規則：跳過／攻擊累積／預見未來／洗混／恩惠／休想連續反制（奇偶結算）／拆除自選放回位置／兩張・三張・五張不同組合技／淘汰與勝利
 - ✅ 13 種卡牌各有獨立原創插畫（`assets/`）
-- ✅ 規則引擎測試（Node）
-- ⏳ 線上多人：即將推出（架構已預留，見下方後端規劃，介面不假裝可用）
-- ⏳ GitHub Pages：需在 repo Settings → Pages 啟用（來源選 `main` 分支根目錄）
+- ✅ 規則引擎 + 線上房間核心測試（Node），並已用腳本連正式伺服器模擬 3 位玩家打完整一局
+- ✅ GitHub Pages 已上線：https://champion-william.github.io/Meow-Mayhem/
+- ✅ 線上伺服器：https://meow-mayhem.champion-william.workers.dev （Cloudflare Worker + Durable Objects）
 
 ## 遊戲規則
 
@@ -33,7 +34,11 @@ js/cards.js       卡牌定義
 js/engine.js      規則引擎（純邏輯，瀏覽器與 Node 共用，線上將搬到伺服器）
 js/ui.js          卡牌/Modal/Toast 呈現
 js/local.js       本機輪流模式流程（私密傳遞、休想逐位確認）
-js/online.js      線上模式介面預留
+js/online.js      線上多人模式（WebSocket 連 Worker）
+worker/room-core.js  線上房間核心邏輯（伺服器權威，可 Node 測試）
+worker/worker.js     Cloudflare Worker 入口 + Durable Object（每房一個）
+worker/build.mjs     打包 Worker（cards+engine+room-core+worker）
+worker/wrangler.toml Worker 設定（DO binding + SQLite migration）
 assets/*.svg      13 種卡牌原創插畫 + Logo
 tests/            規則測試
 ```
@@ -44,7 +49,8 @@ tests/            規則測試
 
 ```bash
 npx serve .
-node tests/engine.test.js   # 或 npm test
+npm test                    # 規則 + 線上核心測試
+npm run test:online         # 連正式伺服器模擬多位玩家打一局
 ```
 
 ## 部署（GitHub Pages）
@@ -53,20 +59,31 @@ Repo Settings → Pages → Build and deployment → Source 選「Deploy from a 
 Branch 選 `main` / `/ (root)`，儲存後網址為
 `https://champion-william.github.io/Meow-Mayhem/`。
 
-## 線上後端規劃（第二階段）
+## 線上多人架構（Cloudflare Workers + Durable Objects）
 
-採 **Supabase**（Postgres + Realtime + Edge Functions），免費方案額度足以朋友同樂，
-用量成長再升級付費方案（約 US$25/月起）。
+伺服器：`https://meow-mayhem.champion-william.workers.dev`
+（Worker 名稱 `meow-mayhem`，workers.dev 子網域 `champion-william`）
 
-- **伺服器權威**：遊戲狀態（牌庫順序、所有手牌）只存在資料庫，
-  Edge Function 載入同一套 `js/engine.js` 驗證每個操作是否合法（回合、卡牌、休想奇偶、攻擊累積），
-  前端送出的非法操作一律拒絕，防重複出牌／抽牌用交易與版本號。
-- **資訊隔離**：前端只收到自己的手牌＋公開狀態（各玩家手牌張數、棄牌堆、牌庫張數），
-  永遠拿不到別人的手牌與牌庫順序；預見未來結果只回傳給使用者本人。
-- **房間**：建立房間產生房號，輸入房號＋暱稱加入，等候室即時同步；
-  房主可選是否參賽；房主離線時由伺服器保留狀態並提示，其他玩家可等待或由下一位接管房主。
-- **安全**：前端只放 Supabase `anon key` 並啟用 Row Level Security；
-  `service_role` 管理金鑰只放在 Edge Function 環境變數，**絕不放進前端**。
+- **伺服器權威**：每個房間是一個 Durable Object，完整遊戲狀態（牌庫順序、所有手牌）
+  只存在 DO storage。所有操作（出牌、休想反制、恩惠選牌、拆除放回、抽牌）
+  都由伺服器載入同一套 `js/engine.js` 驗證合法性，非法操作直接拒絕；
+  每個操作帶唯一 opId 防重複出牌／抽牌。
+- **資訊隔離**：伺服器只送 `viewFor()` 個人檢視給每位玩家——自己的手牌＋公開狀態
+  （各玩家手牌張數、棄牌堆、牌庫張數、紀錄）。別人的手牌、牌庫順序、玩家 token
+  永遠不傳到前端；預見未來結果只送給使用者本人。
+- **休想反制窗口**：行動宣告後開 20 秒反制窗口，可出休想或表示不出；
+  全員表態或逾時後依休想張數奇偶結算；有人出休想會重置窗口，可連續反制。
+  恩惠選牌／五張選牌／拆除放回逾時 60 秒由系統自動處理，避免卡局。
+- **房間與重連**：建立房間產生 6 碼易讀房號；房主可選參賽或只主持；
+  等候室房主離線自動轉移房主給在線玩家；遊戲中斷線以玩家 token（存 localStorage）
+  重連回原座位，手牌保留。
+- **成本**：Cloudflare Workers 免費方案（每天 10 萬次請求、SQLite-backed
+  Durable Objects 免費可用），朋友同樂遠低於額度，且不會因閒置被暫停。
+- **安全**：前端不含任何金鑰；Cloudflare API Token 只用於部署、存在安全儲存，
+  不進 repo、不進前端。玩家身分以伺服器核發的隨機 token 辨識。
+- **重新部署 Worker**：`npm run build:worker` 產生 `worker/dist-worker.js`，
+  再用 `wrangler deploy`（設定見 `worker/wrangler.toml`）或 Cloudflare API 上傳，
+  需 Durable Object binding `ROOMS` → class `Room` 與 `new_sqlite_classes` migration。
 
 © 2026 Champion All Rights Reserved.
 網頁設計：Champion AI

@@ -1,1 +1,9 @@
-{"name":"meow-mayhem","private":true,"scripts":{"test":"node tests/engine.test.js"}}
+{
+  "name": "meow-mayhem",
+  "private": true,
+  "scripts": {
+    "test": "node tests/engine.test.js && node tests/online.test.js",
+    "test:online": "node tests/online-integration.mjs",
+    "build:worker": "node worker/build.mjs"
+  }
+}

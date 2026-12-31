@@ -1,5 +1,5 @@
 // 喵星危機 規則引擎（純邏輯，無 DOM）。瀏覽器與 Node 共用。
-// 線上模式未來把同一套引擎搬到伺服器（Supabase Edge Function）做權威驗證。
+// 線上模式把同一套引擎搬到 Cloudflare Worker 伺服器做權威驗證。
 (function (root) {
   'use strict';
   var Cards = (typeof module !== 'undefined' && module.exports)
