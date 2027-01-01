@@ -31,7 +31,7 @@
       + '</section>'
       + '<div class="panel home-actions"><button class="btn-primary btn-hero" id="btn-online">🌐 線上多人遊玩（2～5 人）</button>'
       + '<button class="btn-secondary" id="btn-rules">📖 遊戲規則與卡牌圖鑑</button></div>'
-      + '<p class="trademark">© 2026 Champion All Rights Reserved.<br>網頁設計：Champion AI</p>');
+      + '<p class="trademark">© 2027 Champion All Rights Reserved.<br>網頁設計：Champion AI</p>');
     document.getElementById('btn-rules').onclick = showRules;
     document.getElementById('btn-online').onclick = function () {
       window.MeowOnline.showEntry(showHome);

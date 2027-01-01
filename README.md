@@ -85,5 +85,5 @@ Branch 選 `main` / `/ (root)`，儲存後網址為
   再用 `wrangler deploy`（設定見 `worker/wrangler.toml`）或 Cloudflare API 上傳，
   需 Durable Object binding `ROOMS` → class `Room` 與 `new_sqlite_classes` migration。
 
-© 2026 Champion All Rights Reserved.
+© 2027 Champion All Rights Reserved.
 網頁設計：Champion AI
