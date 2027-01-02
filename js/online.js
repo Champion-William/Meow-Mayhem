@@ -390,7 +390,7 @@
     var seats = '';
     for (var i = 0; i < total; i++) {
       var ang = (i / total) * Math.PI * 2 - Math.PI / 2;
-      var x = 50 + Math.cos(ang) * 38, y = 52 + Math.sin(ang) * 33;
+      var x = 50 + Math.cos(ang) * 38, y = 55 + Math.sin(ang) * 27;
       var p = view.players[i];
       seats += '<div class="lobby-seat' + (p ? '' : ' empty') + (p && !p.connected ? ' offline' : '') + '" style="left:' + x + '%;top:' + y + '%">'
         + '<div class="lobby-chair">🪑</div>'
