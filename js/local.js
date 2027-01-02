@@ -43,7 +43,7 @@
       + '<li>2～5 人，每人起始 8 張（1 張拆除＋7 張），危機貓有「人數－1」張洗進牌庫。</li>'
       + '<li>你的回合：可出任意張牌（或不出），最後抽 1 張結束回合。</li>'
       + '<li>抽到危機貓：有拆除卡就解除並自選位置放回；沒有就淘汰，手牌全棄。</li>'
-      + '<li>跳過：結束一個回合不抽牌。攻擊：下一位連續進行兩個回合，可累積傳遞。</li>'
+      + '<li>跳過：結束一個回合不抽牌。攻擊：指定一位玩家連續進行兩個回合，可累積傳遞。</li>'
       + '<li>休想：任何時候取消行動卡或組合技，可連續反制，以休想張數奇偶決定是否取消。不能擋危機貓與拆除。</li>'
       + '<li>組合技（原效果不發動）：兩張同名隨機偷一張；三張同名指定卡名索取；五張不同名稱從棄牌堆選一張。</li>'
       + '<li>最後存活的玩家獲勝！</li></ul>'
@@ -160,7 +160,7 @@
     var kind = comboKind(cards) || 'card';
     var action = { kind: kind, cards: cards };
     // 需要指定目標
-    if (kind === 'pair' || kind === 'triple' || cards[0] === 'favor') {
+    if (kind === 'pair' || kind === 'triple' || cards[0] === 'favor' || cards[0] === 'attack') {
       var targets = state.players.filter(function (p) { return p.alive && p.id !== me.id; })
         .map(function (p) { return { label: '🐱 ' + p.name + '（' + p.hand.length + ' 張手牌）', value: p.id }; });
       var targetId = await UI.chooseDialog('指定一位玩家', targets);

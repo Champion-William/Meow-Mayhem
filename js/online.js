@@ -9,7 +9,7 @@
   var ws = null, view = null, session = null, selected = [], onHome = null;
   var reconnectTimer = null, countdownTimer = null, intentionalClose = false, retryAttempt = 0, listenersBound = false;
   var shownGainId = 0, nopePromptKey = null, handKey = null, peekHiddenKey = null, welcomed = false, connectTimer = null, gainTimer = null;
-  var decisionKey = null, prevCurrentId = null, turnPromptedFor = null;
+  var decisionKey = null, prevCurrentId = null, turnPromptedFor = null, prevLogLen = 0, prevPhase = null;
 
   function h(html) { app.innerHTML = html; }
   function saveSession() {
@@ -254,7 +254,7 @@
 
   function showGain(gain) {
     if (!gain || gain.id === shownGainId) return;
-    shownGainId = gain.id;
+    shownGainId = gain.id; if (root.MeowAudio) root.MeowAudio.play('steal');
     var verb = gain.kind === 'pair' ? '你偷到了' : gain.kind === 'triple' ? '你拿到了'
       : gain.kind === 'favor' ? '你收到了' : '你從棄牌堆拿到了';
     var from = gain.fromId ? '（來自 ' + playerName(gain.fromId) + '）' : '';
@@ -363,7 +363,7 @@
     if (myTurn && prevCurrentId !== view.myId && turnPromptedFor !== view.version) {
       // 用「回合開始時的 version」當標記，避免自己出牌後重複跳
       if (!syncTurnPrompt._open) {
-        syncTurnPrompt._open = true; buzz();
+        syncTurnPrompt._open = true; buzz(); if (root.MeowAudio) root.MeowAudio.play('turn');
         var el = UI.modal('<div style="text-align:center"><h3 style="font-size:1.7rem">🐱 輪到你了！</h3>'
           + '<p style="font-weight:800;font-size:1.05rem">你可以：<br>・點選手牌出行動卡或組合技<br>・或按「抽牌結束回合」'
           + (g.turnsRemaining > 1 ? '<br>⚔️ 你被攻擊了，還要進行 ' + g.turnsRemaining + ' 個回合' : '')
@@ -390,7 +390,7 @@
     var seats = '';
     for (var i = 0; i < total; i++) {
       var ang = (i / total) * Math.PI * 2 - Math.PI / 2;
-      var x = 50 + Math.cos(ang) * 40, y = 50 + Math.sin(ang) * 38;
+      var x = 50 + Math.cos(ang) * 38, y = 52 + Math.sin(ang) * 33;
       var p = view.players[i];
       seats += '<div class="lobby-seat' + (p ? '' : ' empty') + (p && !p.connected ? ' offline' : '') + '" style="left:' + x + '%;top:' + y + '%">'
         + '<div class="lobby-chair">🪑</div>'
@@ -406,6 +406,27 @@
     return '<div class="lobby-room"><div class="lobby-floor"></div>'
       + '<div class="round-table"><div class="table-logo">🐾</div><div class="table-code">' + UI.esc(view.code) + '</div>'
       + '<div class="table-sub">喵星危機</div></div>' + seats + '</div>';
+  }
+  function sfxForLog(line) {
+    if (!root.MeowAudio) return;
+    if (/抽到危機貓/.test(line)) root.MeowAudio.play('bomb');
+    else if (/拆除了危機貓/.test(line)) root.MeowAudio.play('defuse');
+    else if (/攻擊！/.test(line)) root.MeowAudio.play('attack');
+    else if (/跳過這個回合/.test(line)) root.MeowAudio.play('skip');
+    else if (/偷走|交出|交給|拿回/.test(line)) root.MeowAudio.play('steal');
+    else if (/休想/.test(line)) root.MeowAudio.play('nope');
+    else if (/被淘汰|踢出/.test(line)) root.MeowAudio.play('eliminated');
+    else if (/獲勝/.test(line)) root.MeowAudio.play('win');
+    else if (/抽了一張牌/.test(line)) root.MeowAudio.play('draw');
+  }
+  function syncSfx() {
+    var g = view.game;
+    if (view.phase === 'ended' && prevPhase !== 'ended' && root.MeowAudio) root.MeowAudio.play('win');
+    prevPhase = view.phase;
+    if (!g || !g.log) { prevLogLen = 0; return; }
+    if (g.log.length < prevLogLen) prevLogLen = 0;
+    for (var i = prevLogLen; i < g.log.length; i++) sfxForLog(g.log[i]);
+    prevLogLen = g.log.length;
   }
   function render() {
     clearInterval(countdownTimer);
@@ -423,6 +444,7 @@
     else if (view.phase === 'ended') renderEnded();
     else renderGame();
     bindKickButtons();
+    syncSfx();
     showGain(view.gain);
     syncNopePrompt();
     syncDecisionPrompt();
@@ -601,7 +623,7 @@
           : kind === 'pair' ? '✅ 兩張同名組合技：按出牌後選一位玩家，隨機偷他一張手牌（偷到什麼會放大給你看）。'
           : kind === 'triple' ? '✅ 三張同名組合技：按出牌後選玩家＋指定卡名，對方有就必須交給你。'
           : kind === 'five' ? '✅ 五張不同名稱組合技：生效後從棄牌堆選一張加入手牌。'
-          : single ? '✅ 可以出「' + CARDS[cards[0]].name + '」' + (cards[0] === 'favor' ? '，按出牌後選一位玩家交牌給你。' : '。')
+          : single ? '✅ 可以出「' + CARDS[cards[0]].name + '」' + (cards[0] === 'favor' ? '，按出牌後選一位玩家交牌給你。' : cards[0] === 'attack' ? '，按出牌後指定一位玩家連續進行兩個回合。' : '。')
           : cards.length === 1 ? '這張牌不能單獨出（普通貓/拆除/休想要湊組合技，或等時機用）。再選同名牌湊 2 張、3 張，或選 5 張不同名稱。'
           : cards.length === 2 ? '兩張不同名稱不能組組合技：要兩張同名，或繼續選到 5 張不同名稱。'
           : cards.length === 3 ? '三張要全部同名才是組合技，或繼續選到 5 張不同名稱。'
@@ -623,12 +645,12 @@
       var cards = selected.map(function (i) { return view.myHand[i]; });
       var kind = comboKind(cards) || 'card';
       var action = { kind: kind, cards: cards };
-      if (kind === 'pair' || kind === 'triple' || cards[0] === 'favor') {
-        var targets = view.players.filter(function (p) { return p.playing && p.alive && p.id !== view.myId && p.handCount > 0; })
+      if (kind === 'pair' || kind === 'triple' || cards[0] === 'favor' || cards[0] === 'attack') {
+        var targets = view.players.filter(function (p) { return p.playing && p.alive && p.id !== view.myId && (cards[0] === 'attack' || p.handCount > 0); })
           .map(function (p) { return { label: '🐱 ' + p.name + '（' + p.handCount + ' 張手牌）', value: p.id }; });
-        if (!targets.length) { UI.toast('其他玩家都沒有手牌，沒得偷'); return; }
+        if (!targets.length) { UI.toast(cards[0] === 'attack' ? '沒有可攻擊的玩家' : '其他玩家都沒有手牌，沒得偷'); return; }
         var targetId = await UI.chooseDialog(kind === 'pair' ? '隨機偷誰的手牌？'
-          : kind === 'triple' ? '向誰索取指定的牌？' : '指定誰交一張手牌給你？', targets);
+          : kind === 'triple' ? '向誰索取指定的牌？' : cards[0] === 'attack' ? '⚔️ 攻擊誰？他要連續進行兩個回合' : '指定誰交一張手牌給你？', targets);
         if (!targetId) return;
         action.targetId = targetId;
       }

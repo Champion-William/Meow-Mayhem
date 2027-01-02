@@ -6,7 +6,7 @@
     defuse:  { id:'defuse',  name:'拆除卡',     kind:'action', count:6, color:'#2a9d8f', icon:'✂️', desc:'解除危機貓，並自選位置放回牌庫。', art:'assets/defuse.svg' },
     nope:    { id:'nope',    name:'休想卡',     kind:'action', count:5, color:'#6a4c93', icon:'🚫', desc:'任何時候取消行動卡或組合技，可連續反制。不能擋危機貓與拆除。', art:'assets/nope.svg' },
     future:  { id:'future',  name:'預見未來卡', kind:'action', count:5, color:'#4361ee', icon:'🔮', desc:'私下查看牌庫最上方三張，原順序放回。', art:'assets/future.svg' },
-    attack:  { id:'attack',  name:'攻擊卡',     kind:'action', count:4, color:'#f77f00', icon:'⚔️', desc:'結束回合不抽牌，下一位連續進行兩個回合。', art:'assets/attack.svg' },
+    attack:  { id:'attack',  name:'攻擊卡',     kind:'action', count:4, color:'#f77f00', icon:'⚔️', desc:'結束回合不抽牌，指定一位玩家連續進行兩個回合。', art:'assets/attack.svg' },
     skip:    { id:'skip',    name:'跳過卡',     kind:'action', count:4, color:'#43aa8b', icon:'⏭️', desc:'結束一個回合，不用抽牌。', art:'assets/skip.svg' },
     favor:   { id:'favor',   name:'恩惠卡',     kind:'action', count:4, color:'#ef476f', icon:'🎁', desc:'指定一位玩家，由對方自選一張手牌給你。', art:'assets/favor.svg' },
     shuffle: { id:'shuffle', name:'洗混卡',     kind:'action', count:4, color:'#118ab2', icon:'🌀', desc:'重新洗亂整個牌庫。', art:'assets/shuffle.svg' },
