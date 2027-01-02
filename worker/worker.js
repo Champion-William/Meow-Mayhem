@@ -104,7 +104,7 @@ export class Room {
       if (msg.type === 'hello') {
         let player = msg.token ? Core.byToken(this.state, msg.token) : null;
         if (!player) {
-          if (msg.token) return this.send(ws, { type: 'error', message: '重連憑證失效，請重新加入房間', fatal: true });
+          if (msg.token) return this.send(ws, { type: 'error', code: 'invalid_token', message: '重連憑證失效，請重新加入房間', fatal: true });
           player = Core.joinRoom(this.state, msg.name);
         }
         Core.onReconnect(this.state, player.id);
@@ -121,10 +121,16 @@ export class Room {
       await this.setAlarm(result.alarmAt);
       if (result.duplicate) this.send(ws, { type: 'state', view: Core.viewFor(this.state, att.playerId) });
       else this.broadcast();
+      if (result.kickedId) for (const s2 of this.sockets()) {
+        if ((s2.deserializeAttachment() || {}).playerId === result.kickedId) {
+          this.send(s2, { type: 'kicked', message: '你已被房主踢出房間' });
+          try { s2.close(1000, 'kicked'); } catch {}
+        }
+      }
       if (this.state.dissolved) for (const s2 of this.sockets()) { try { s2.close(1000, 'room dissolved'); } catch {} }
     } catch (e) {
       // 加入失敗（遊戲已開始/房滿/房間結束）：fatal 讓前端回加入畫面，不卡 loading
-      this.send(ws, { type: 'error', message: e.message || '操作失敗', fatal: msg.type === 'hello' });
+      this.send(ws, { type: 'error', code: msg.type === 'hello' ? 'join_rejected' : 'action_rejected', message: e.message || '操作失敗', fatal: msg.type === 'hello' });
       if (att.playerId && msg.type !== 'hello') this.send(ws, { type: 'state', view: Core.viewFor(this.state, att.playerId) });
     }
   }

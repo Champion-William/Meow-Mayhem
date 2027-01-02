@@ -7,7 +7,7 @@
 
   var NOPE_WINDOW_MS = 10000;      // 休想反制窗口
   var CHOICE_TIMEOUT_MS = 60000;   // 恩惠/五張/拆除選擇逾時自動處理
-  var HOST_GRACE_MS = 30000;       // 房主斷線寬限，逾時解散房間
+  var HOST_GRACE_MS = 180000;      // 房主斷線寬限 3 分鐘（手機切背景/換網路），逾時解散房間
 
   function fail(msg) { var e = new Error(msg); e.code = 'ILLEGAL'; throw e; }
   function uid() {
@@ -143,6 +143,42 @@
     if (s.dissolved) fail('主持人已離開，房間已結束');
     var seat = seatOf(s, playerId);
     switch (msg.type) {
+      case 'kick': {
+        if (playerId !== s.hostId) fail('只有房主可以踢人');
+        var target = byId(s, msg.targetId);
+        if (!target || target.id === s.hostId) fail('不能踢這位玩家');
+        if (target.kicked) fail('這位玩家已被踢出');
+        var kickedId = target.id, kickedName = target.name;
+        target.token = uid() + uid(); // 舊重連憑證立即失效
+        target.connected = false;
+        if (s.phase === 'lobby') {
+          s.players = s.players.filter(function (x) { return x.id !== kickedId; });
+        } else {
+          target.kicked = true; target.playing = false;
+          var kSeat = seatOf(s, kickedId), g = s.game;
+          if (g && kSeat >= 0) {
+            if (g.pending && (g.pending.actor === kSeat || g.pending.targetId === kSeat)) {
+              if (g.phase === 'defusePlace') g.discard.push('bomb');
+              if (g.pending.cards) g.discard.push.apply(g.discard, g.pending.cards);
+              g.pending = null; g.phase = 'play'; s.deadline = null; s.nopePasses = [];
+            }
+            var gp = g.players[kSeat];
+            if (gp.alive) { g.discard.push.apply(g.discard, gp.hand); gp.hand = []; gp.alive = false; }
+            var aliveSeats = g.players.filter(function (x) { return x.alive; });
+            if (s.phase === 'playing' && aliveSeats.length === 1) {
+              g.winner = aliveSeats[0].id; g.phase = 'gameover'; s.phase = 'ended'; s.deadline = null;
+            } else if (s.phase === 'playing' && g.current === kSeat) {
+              var n = g.players.length;
+              for (var i = 1; i <= n; i++) { var nx = (kSeat + i) % n; if (g.players[nx].alive) { g.current = nx; break; } }
+              g.turnsRemaining = 1; if (g.phase !== 'nope') g.phase = 'play';
+            }
+          }
+        }
+        s.notice = '🚪 ' + kickedName + ' 已被房主踢出房間。';
+        touch(s);
+        if (s.phase === 'playing') maybeResolveNope(s, now);
+        return { alarmAt: alarmAtOf(s), kickedId: kickedId };
+      }
       case 'leave':
         if (playerId === s.hostId) { dissolveRoom(s); break; }
         me.connected = false;
@@ -160,7 +196,8 @@
       case 'rematch':
         if (playerId !== s.hostId) fail('只有房主可以再開一局');
         if (s.phase !== 'ended') fail('這局還沒結束');
-        s.phase = 'lobby'; s.game = null; s.seatMap = []; s.deadline = null; s.peek = null;
+        s.players = s.players.filter(function (x) { return !x.kicked; });
+        s.phase = 'lobby'; s.game = null; s.seatMap = []; s.deadline = null; s.peek = null; s.nopePasses = []; s.gain = null;
         s.notice = '回到等候室，房主可以再開一局。'; touch(s); break;
       case 'declare': {
         if (s.phase !== 'playing' || seat < 0) fail('你不在這局遊戲中');
@@ -283,7 +320,7 @@
         var seat = seatOf(s, p.id);
         return {
           id: p.id, name: p.name, playing: p.playing, connected: p.connected,
-          isHost: p.id === s.hostId,
+          isHost: p.id === s.hostId, kicked: !!p.kicked,
           alive: g && seat >= 0 ? g.players[seat].alive : null,
           handCount: g && seat >= 0 ? g.players[seat].hand.length : null,
           isCurrent: !!(g && seat >= 0 && g.current === seat && s.phase === 'playing')

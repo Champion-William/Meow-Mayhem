@@ -236,4 +236,32 @@ ok('滿房與開始後不能加入', () => {
   const { s } = setup(2);
   assert.throws(() => Core.joinRoom(s, '遲到'));
 });
+
+ok('房主踢人：等候室移除、遊戲中淘汰且憑證失效、再來一場清除', () => {
+  const s = Core.createRoom('KICK11', 'H', true);
+  const p = Core.joinRoom(s, 'P'); const oldToken = p.token;
+  assert.throws(() => Core.handleAction(s, p.id, { type: 'kick', opId: 'k0', targetId: s.hostId }), /只有房主/);
+  const r = Core.handleAction(s, s.hostId, { type: 'kick', opId: 'k1', targetId: p.id });
+  assert.strictEqual(r.kickedId, p.id);
+  assert.strictEqual(s.players.length, 1);
+  assert.strictEqual(Core.byToken(s, oldToken), undefined);
+  const g = setup(3);
+  const victim = g.others[0]; const vt = victim.token;
+  g.s.game.current = 1; // 輪到被踢者
+  Core.handleAction(g.s, g.host.id, { type: 'kick', opId: 'k2', targetId: victim.id });
+  assert.strictEqual(g.s.game.players[1].alive, false);
+  assert.strictEqual(g.s.game.players[1].hand.length, 0);
+  assert.notStrictEqual(g.s.game.current, 1);
+  assert.strictEqual(Core.byToken(g.s, vt), undefined);
+  assert.strictEqual(Core.viewFor(g.s, g.host.id).players[1].kicked, true);
+  // 結束後回等候室：被踢者被清除
+  g.s.phase = 'ended';
+  Core.handleAction(g.s, g.host.id, { type: 'rematch', opId: 'rm1' });
+  assert.strictEqual(g.s.phase, 'lobby');
+  assert.ok(!g.s.players.some(x => x.id === victim.id));
+});
+ok('房主斷線寬限拉長到 3 分鐘', () => {
+  assert.strictEqual(Core.HOST_GRACE_MS, 180000);
+});
+
 console.log(`\n線上核心測試 ${passed} 項全過`);

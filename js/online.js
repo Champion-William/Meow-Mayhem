@@ -7,7 +7,7 @@
   var UI = null, CARDS = root.MeowCards.CARDS;
   var app = document.getElementById('app');
   var ws = null, view = null, session = null, selected = [], onHome = null;
-  var reconnectTimer = null, countdownTimer = null, intentionalClose = false;
+  var reconnectTimer = null, countdownTimer = null, intentionalClose = false, retryAttempt = 0, listenersBound = false;
   var shownGainId = 0, nopePromptKey = null, handKey = null, peekHiddenKey = null, welcomed = false, connectTimer = null, gainTimer = null;
   var decisionKey = null, prevCurrentId = null, turnPromptedFor = null;
 
@@ -19,6 +19,26 @@
     try { return JSON.parse(localStorage.getItem('meow-online-session')); } catch (e) { return null; }
   }
   function clearSession() { session = null; try { localStorage.removeItem('meow-online-session'); } catch (e) {} }
+  // 暱稱與重連憑證分開存：暱稱永遠保留，憑證失敗也不連帶清掉名字
+  function saveNickname(name) { try { if (name) localStorage.setItem('meow-nickname', name); } catch (e) {} }
+  function loadNickname() {
+    try { return localStorage.getItem('meow-nickname') || (loadSession() || {}).name || ''; } catch (e) { return ''; }
+  }
+  function bindGlobalListeners() {
+    if (listenersBound) return; listenersBound = true;
+    var wake = function () {
+      if (!intentionalClose && session && session.token && (!ws || ws.readyState > 1)) { retryAttempt = 0; connect(); }
+    };
+    document.addEventListener('visibilitychange', function () { if (!document.hidden) wake(); });
+    window.addEventListener('online', wake);
+    window.addEventListener('focus', wake);
+  }
+  function scheduleRetry() {
+    clearTimeout(reconnectTimer);
+    var delay = Math.min(15000, 1000 * Math.pow(2, retryAttempt++));
+    reconnectTimer = setTimeout(function () { if (session && session.token && !intentionalClose) connect(); }, delay);
+    return Math.round(delay / 1000);
+  }
   function opId() { return Date.now().toString(36) + Math.random().toString(36).slice(2, 10); }
   function send(msg) {
     if (!ws || ws.readyState !== 1) { UI.toast('連線中斷，正在重連…'); return; }
@@ -68,13 +88,18 @@
     UI = root.MeowUI;
     onHome = homeCb; intentionalClose = true;
     if (ws) { try { ws.close(); } catch (e) {} ws = null; }
+    UI = root.MeowUI; bindGlobalListeners();
     var saved = loadSession();
     var preset = presetCode ? String(presetCode).trim().toUpperCase() : '';
+    // 點房間連結回來且本機有同房憑證：自動回原座位/手牌，不用再按加入
+    if (preset && saved && saved.code === preset && saved.token) {
+      session = saved; saveNickname(saved.name); connect(); return;
+    }
     h('<div class="entry-head"><h2>🌐 線上多人遊玩</h2>'
       + '<p>每個人用自己的手機加入同一局，手牌只有自己看得到。</p></div>'
-      + (saved && saved.code !== preset ? '<button class="btn-primary" id="btn-reconnect">↩️ 重連房間 ' + UI.esc(saved.code) + '</button>' : '')
+      + (saved && saved.token ? '<button class="btn-primary" id="btn-reconnect">↩️ 重連房間 ' + UI.esc(saved.code) + '（回原座位）</button>' : '')
       + '<div class="nick-bar"><label for="nick">🐱 你的暱稱</label>'
-      + '<input type="text" id="nick" maxlength="12" placeholder="輸入暱稱" value="' + UI.esc(saved && saved.name || '') + '"></div>'
+      + '<input type="text" id="nick" maxlength="12" placeholder="輸入暱稱" value="' + UI.esc(loadNickname()) + '"></div>'
       + '<div class="entry-grid">'
       // 框一：建立房間
       + '<section class="panel entry-card entry-create">'
@@ -96,11 +121,14 @@
       UI.toast('已填入房號 ' + preset + '，輸入暱稱後點加入房間');
     }
     document.getElementById('btn-home').onclick = function () { onHome(); };
+    var nickInput = document.getElementById('nick');
+    if (nickInput) nickInput.addEventListener('input', function () { saveNickname(nickInput.value.trim()); });
     if (saved && document.getElementById('btn-reconnect')) document.getElementById('btn-reconnect').onclick = function () {
-      session = saved; connect();
+      session = saved; retryAttempt = 0; connect();
     };
     document.getElementById('btn-create').onclick = async function () {
       var name = document.getElementById('nick').value.trim() || '貓咪玩家';
+      saveNickname(name);
       var hostPlays = document.getElementById('host-plays').checked;
       this.disabled = true; this.textContent = '建立中…';
       try {
@@ -116,10 +144,15 @@
     };
     document.getElementById('btn-join').onclick = function () {
       var name = document.getElementById('nick').value.trim() || '貓咪玩家';
+      saveNickname(name);
       var code = document.getElementById('join-code').value.trim().toUpperCase();
       if (code.length !== 6) { UI.toast('請輸入 6 碼房號'); return; }
-      session = { code: code, token: null, name: name };
-      connect();
+      var prev = loadSession();
+      // 同房已有憑證就用憑證回座位；不同房先不覆蓋舊憑證，成功 welcome 才存
+      session = (prev && prev.code === code && prev.token)
+        ? { code: code, token: prev.token, name: name }
+        : { code: code, token: null, name: name };
+      retryAttempt = 0; connect();
     };
   }
 
@@ -128,13 +161,17 @@
     clearTimeout(connectTimer);
     connectTimer = setTimeout(function () {
       if (!welcomed) {
-        intentionalClose = true;
         if (ws) { try { ws.close(); } catch (e) {} ws = null; }
-        clearSession(); showEntry(onHome);
-        UI.toast('連不上這個房間（可能不存在或已結束），請確認房號再試一次');
+        if (session && session.token) { // 有憑證：保留並自動重試，不清存檔
+          UI.toast('連線逾時，自動重連中…（座位保留）');
+          scheduleRetry();
+        } else {
+          intentionalClose = true; showEntry(onHome, session && session.code);
+          UI.toast('連不上這個房間（可能不存在或已結束），請確認房號再試一次');
+        }
       }
     }, 8000);
-    h('<div class="panel" style="text-align:center"><h2>🐾 連線中…</h2><p>房號 ' + UI.esc(session.code) + '</p></div>');
+    if (!view) h('<div class="panel connecting-panel" style="text-align:center"><div class="connecting-cat">🐱</div><h2>🐾 連線中…</h2><p>房號 ' + UI.esc(session.code) + '</p></div>');
     var url = SERVER.replace('https://', 'wss://') + '/rooms/' + session.code + '/ws';
     ws = new WebSocket(url);
     ws.onopen = function () {
@@ -144,30 +181,40 @@
       var msg;
       try { msg = JSON.parse(ev.data); } catch (e) { return; }
       if (msg.type === 'welcome') {
-        welcomed = true; clearTimeout(connectTimer);
-        session.token = msg.token; session.code = msg.code; saveSession();
+        welcomed = true; retryAttempt = 0; clearTimeout(connectTimer);
+        session.token = msg.token; session.code = msg.code; saveSession(); saveNickname(session.name);
       } else if (msg.type === 'state') {
-        welcomed = true; clearTimeout(connectTimer);
+        welcomed = true; retryAttempt = 0; clearTimeout(connectTimer);
         view = msg.view; render();
+      } else if (msg.type === 'kicked') {
+        clearTimeout(connectTimer); clearTimeout(reconnectTimer);
+        intentionalClose = true; clearSession(); view = null;
+        if (ws) { try { ws.close(); } catch (e) {} ws = null; }
+        showEntry(onHome); UI.toast('🚪 ' + (msg.message || '你已被房主踢出房間'));
       } else if (msg.type === 'error') {
         if (msg.fatal) {
-          clearTimeout(connectTimer); clearSession(); intentionalClose = true;
+          clearTimeout(connectTimer); intentionalClose = true;
           if (ws) { try { ws.close(); } catch (e) {} ws = null; }
-          showEntry(onHome); UI.toast(msg.message);
+          // 只有憑證確定失效才清憑證；加入被拒（遊戲開始/房滿）不清舊座位憑證，暱稱永遠保留
+          if (msg.code === 'invalid_token') clearSession();
+          var keepCode = session && session.code;
+          showEntry(onHome, keepCode); UI.toast(msg.message);
         } else UI.toast(msg.message);
       }
     };
     ws.onclose = function () {
       if (intentionalClose) return;
-      if (!welcomed) {
-        clearTimeout(connectTimer); clearSession(); intentionalClose = true;
-        showEntry(onHome);
-        UI.toast('找不到這個房間，請確認房號再試一次');
+      clearTimeout(connectTimer);
+      if (session && session.token) {
+        var sec = scheduleRetry();
+        UI.toast('連線中斷，' + sec + ' 秒後自動重連…（座位與手牌保留）');
         return;
       }
-      UI.toast('連線中斷，3 秒後自動重連…');
-      clearTimeout(reconnectTimer);
-      reconnectTimer = setTimeout(function () { if (session && session.token) connect(); }, 3000);
+      if (!welcomed) {
+        intentionalClose = true;
+        showEntry(onHome, session && session.code);
+        UI.toast('找不到這個房間，請確認房號再試一次');
+      }
     };
     ws.onerror = function () { try { ws.close(); } catch (e) {} };
   }
@@ -187,7 +234,10 @@
         + (p.alive === false ? '☠️ ' : p.playing ? '🐱 ' : '👀 ') + UI.esc(p.name)
         + (p.isHost ? ' 👑' : '') + (p.id === view.myId ? '（你）' : '') + (p.isCurrent ? ' 👉輪到他' : '')
         + (p.handCount != null ? '・' + p.handCount + ' 張' : '')
-        + (p.connected ? '' : '・離線') + '</span>';
+        + (p.connected ? '' : '・離線')
+        + (view.isHost && p.id !== view.myId && !p.kicked
+            ? ' <button class="kick-btn" data-kick="' + p.id + '" data-kick-name="' + UI.esc(p.name) + '">踢出</button>' : '')
+        + '</span>';
     }).join('') + '</div>';
   }
   function comboKind(cards) {
@@ -324,6 +374,39 @@
     if (!myTurn) syncTurnPrompt._open = false;
     if (g.phase === 'play') prevCurrentId = g.currentId;
   }
+  function bindKickButtons() {
+    app.querySelectorAll('[data-kick]').forEach(function (b) {
+      b.onclick = async function (ev) {
+        ev.stopPropagation();
+        if (await UI.confirmDialog('踢出 ' + b.dataset.kickName + '？',
+          '他會立刻離開房間，遊戲中會被淘汰且不能用舊憑證回來。', '踢出'))
+          send({ type: 'kick', targetId: b.dataset.kick });
+      };
+    });
+  }
+  function lobbyScene() {
+    var cats = ['cat1','cat2','cat3','cat4','cat5','cat1'];
+    var total = Math.max(5, view.players.length);
+    var seats = '';
+    for (var i = 0; i < total; i++) {
+      var ang = (i / total) * Math.PI * 2 - Math.PI / 2;
+      var x = 50 + Math.cos(ang) * 40, y = 50 + Math.sin(ang) * 38;
+      var p = view.players[i];
+      seats += '<div class="lobby-seat' + (p ? '' : ' empty') + (p && !p.connected ? ' offline' : '') + '" style="left:' + x + '%;top:' + y + '%">'
+        + '<div class="lobby-chair">🪑</div>'
+        + (p ? '<img class="lobby-cat" src="' + CARDS[cats[i % cats.length]].art + '" alt="">'
+             + '<div class="lobby-name">' + (p.isHost ? '👑 ' : '') + UI.esc(p.name)
+             + (p.id === view.myId ? '（你）' : '') + (p.playing ? '' : ' 👀')
+             + (p.connected ? '' : '<br>離線') + '</div>'
+             + (view.isHost && p.id !== view.myId
+                 ? '<button class="kick-btn" data-kick="' + p.id + '" data-kick-name="' + UI.esc(p.name) + '">踢出</button>' : '')
+           : '<div class="lobby-name empty-name">空位</div>')
+        + '</div>';
+    }
+    return '<div class="lobby-room"><div class="lobby-floor"></div>'
+      + '<div class="round-table"><div class="table-logo">🐾</div><div class="table-code">' + UI.esc(view.code) + '</div>'
+      + '<div class="table-sub">喵星危機</div></div>' + seats + '</div>';
+  }
   function render() {
     clearInterval(countdownTimer);
     if (view.dissolved || view.phase === 'dissolved') {
@@ -339,6 +422,7 @@
     if (view.phase === 'lobby') renderLobby();
     else if (view.phase === 'ended') renderEnded();
     else renderGame();
+    bindKickButtons();
     showGain(view.gain);
     syncNopePrompt();
     syncDecisionPrompt();
@@ -348,11 +432,10 @@
   function renderLobby() {
     var parts = view.players.filter(function (p) { return p.playing; }).length;
     var me = view.players.find(function (p) { return p.id === view.myId; });
-    h('<div class="panel"><h2>🏠 等候室</h2>'
-      + '<p style="text-align:center">房號</p><div style="text-align:center;font-size:2.6rem;font-weight:900;letter-spacing:.25em">' + UI.esc(view.code) + '</div>'
+    h('<div class="panel lobby-panel"><h2 style="text-align:center">🏠 等候室</h2>'
+      + lobbyScene()
       + '<button class="btn-secondary" id="btn-copy-room">🔗 複製房間網址</button>'
-      + '<p style="text-align:center">把房間網址貼給朋友，點開就能加入；也可以告訴他們房號，在線上模式輸入加入。</p>'
-      + playersBar()
+      + '<p style="text-align:center">把房間網址貼給朋友，點開就能加入；也可以告訴他們房號 ' + UI.esc(view.code) + ' 加入。</p>'
       + '<p>參賽玩家 ' + parts + ' / 5 人（需要 2～5 人）</p>'
       + (view.notice ? '<p>📣 ' + UI.esc(view.notice) + '</p>' : '')
       + (view.isHost
@@ -374,8 +457,8 @@
       + '<div class="logo-title">🏆 ' + UI.esc(playerName(winner)) + ' 獲勝！</div>'
       + '<p>最後存活的貓，喵星危機解除！</p></div>'
       + '<div class="panel">' + playersBar()
-      + (view.isHost ? '<button class="btn-primary" id="btn-rematch">再玩一局（回等候室）</button>'
-                     : '<p style="font-weight:800">等待房主決定是否再玩一局…</p>')
+      + (view.isHost ? '<button class="btn-primary" id="btn-rematch">🔄 回等候室再來一場</button>'
+                     : '<p style="font-weight:800">等待房主帶大家回等候室再來一場…</p>')
       + '<button class="btn-secondary" id="btn-leave">離開房間</button></div>');
     document.getElementById('btn-leave').onclick = leaveRoom;
     if (view.isHost) document.getElementById('btn-rematch').onclick = function () { send({ type: 'rematch' }); };
@@ -463,7 +546,7 @@
     else statusText = '🐱 ' + playerName(g.currentId) + ' 的回合，等待他出牌或抽牌…'
       + (g.turnsRemaining > 1 ? '（⚔️ 他還要進行 ' + g.turnsRemaining + ' 個回合）' : '');
     h(banner
-      + (view.hostOffline ? '<div class="nope-banner">⚠️ 主持人斷線了，未在寬限內重連房間將結束…</div>' : '')
+      + (view.hostOffline ? '<div class="nope-banner">⚠️ 主持人斷線了，3 分鐘內重連就能繼續…</div>' : '')
       + '<div class="status-banner">' + UI.esc(statusText) + '</div>'
       + (view.notice ? '<div class="event-banner">📣 ' + UI.esc(view.notice) + '</div>' : '')
       + '<div class="turn-banner">房號 ' + UI.esc(view.code)

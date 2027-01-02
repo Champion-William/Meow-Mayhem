@@ -124,3 +124,35 @@ input[type=text]{width:100%;padding:13px 15px;border-radius:14px;border:2px soli
 @keyframes gain-in{0%{transform:scale(.5) translateY(30px);opacity:0}70%{transform:scale(1.06)}100%{transform:scale(1);opacity:1}}
 .player-chip.current{animation:chip-pulse 1s ease-in-out infinite}
 @keyframes chip-pulse{0%,100%{transform:scale(1)}50%{transform:scale(1.09)}}
+
+/* ---------- 等候室圓桌場景 / 踢人 / 美化 ---------- */
+body{background:radial-gradient(900px 500px at 50% -80px,rgba(255,209,102,.55),transparent 60%),linear-gradient(160deg,#241040,#5a189a 48%,#7597de 78%,#ff8fab)}
+.panel{border:2px solid rgba(255,255,255,.65)}
+.lobby-panel{overflow:hidden}
+.lobby-room{position:relative;height:min(92vw,430px);margin:8px -6px 14px;border-radius:26px;overflow:hidden;
+ background:radial-gradient(ellipse at 50% 42%,#8e6cc8 0%,#5a189a 46%,#2b1055 100%);box-shadow:inset 0 0 60px rgba(0,0,0,.45),0 14px 30px rgba(20,0,60,.35)}
+.lobby-floor{position:absolute;left:-10%;right:-10%;bottom:-32%;height:62%;border-radius:50%;
+ background:repeating-radial-gradient(ellipse at 50% 0%,#6a4c93 0 26px,#5a189a 26px 52px);opacity:.55}
+.round-table{position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);width:46%;aspect-ratio:1;border-radius:50%;
+ background:radial-gradient(circle at 38% 32%,#c98a4b,#8a5a2b 58%,#5f3a17);border:10px solid #4a2c10;
+ box-shadow:0 22px 36px rgba(0,0,0,.5),inset 0 0 0 6px rgba(255,209,102,.35),inset 0 -18px 30px rgba(0,0,0,.35);
+ display:flex;flex-direction:column;align-items:center;justify-content:center;color:#fff;text-align:center;z-index:2}
+.table-logo{font-size:2rem;line-height:1}
+.table-code{font-size:clamp(1.25rem,6vw,2rem);font-weight:900;letter-spacing:.22em;text-shadow:0 3px 0 rgba(0,0,0,.35)}
+.table-sub{font-weight:800;opacity:.9;font-size:.85rem;letter-spacing:.3em}
+.lobby-seat{position:absolute;transform:translate(-50%,-50%);width:27%;max-width:128px;text-align:center;z-index:3}
+.lobby-chair{font-size:clamp(1.7rem,8vw,2.6rem);line-height:1;filter:drop-shadow(0 8px 8px rgba(0,0,0,.45))}
+.lobby-cat{width:58%;aspect-ratio:1;object-fit:cover;border-radius:50%;border:3px solid #fff;margin-top:-34%;position:relative;
+ box-shadow:0 10px 18px rgba(0,0,0,.4);animation:bob 2.8s ease-in-out infinite;background:#fff}
+.lobby-seat:nth-child(odd) .lobby-cat{animation-delay:.5s}
+.lobby-seat.offline{opacity:.45;filter:grayscale(.8)}
+.lobby-seat.empty{opacity:.5}
+.lobby-name{display:inline-block;background:rgba(255,250,240,.96);color:#3c096c;font-weight:900;font-size:.85rem;
+ border-radius:999px;padding:4px 11px;margin-top:3px;box-shadow:0 4px 10px rgba(0,0,0,.3);max-width:100%;overflow-wrap:anywhere}
+.lobby-name.empty-name{background:rgba(255,255,255,.25);color:#fff}
+.kick-btn{background:linear-gradient(180deg,#ff5964,#c9184a);color:#fff;border-radius:999px;padding:3px 11px;
+ font-size:.78rem;font-weight:900;margin:4px auto 0;display:block;box-shadow:0 3px 0 #7f0d2e}
+.player-chip .kick-btn{display:inline-block;margin:0 0 0 4px}
+.connecting-panel{margin-top:12vh}
+.connecting-cat{font-size:4rem;animation:bob 1.2s ease-in-out infinite}
+@media(min-width:700px){.lobby-room{height:460px}}
